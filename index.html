@@ -1,0 +1,349 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P. Martínez - Gestión de Activos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .nav-btn.active { color: #dc2626; border-top: 3px solid #dc2626; }
+        #toast { 
+            visibility: hidden; position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            background: #1e293b; color: white; padding: 12px 24px; border-radius: 99px; z-index: 1000;
+            white-space: nowrap;
+        }
+        #toast.show { visibility: visible; animation: fadeInOut 3s; }
+        @keyframes fadeInOut { 0% { opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+    </style>
+</head>
+<body class="max-w-md mx-auto bg-white min-h-screen flex flex-col shadow-xl border-x">
+
+    <div id="toast">Operación exitosa</div>
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white p-4 flex justify-between items-center sticky top-0 z-40">
+        <div>
+            <h1 class="text-xl font-black italic tracking-tighter">P. MARTÍNEZ</h1>
+            <p class="text-[8px] tracking-[0.2em] uppercase text-blue-400 font-bold">Mantenimiento Industrial</p>
+        </div>
+        <div id="status-dot" class="w-3 h-3 bg-red-600 rounded-full border-2 border-white shadow-sm transition-colors duration-500"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-4 pb-24 overflow-y-auto">
+        
+        <!-- Vista Dashboard -->
+        <section id="view-dashboard" class="view active">
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-50 border p-4 rounded-xl text-center">
+                    <p class="text-[9px] font-bold text-slate-500 uppercase">Pendientes</p>
+                    <h2 id="count-pending" class="text-3xl font-black text-red-600">0</h2>
+                </div>
+                <div class="bg-slate-50 border p-4 rounded-xl text-center">
+                    <p class="text-[9px] font-bold text-slate-500 uppercase">Cerrados Hoy</p>
+                    <h2 id="count-today" class="text-3xl font-black text-emerald-600">0</h2>
+                </div>
+            </div>
+            
+            <h3 class="text-xs font-black uppercase mb-3 text-slate-400 italic">Tareas en Taller</h3>
+            <div id="list-tasks" class="space-y-3">
+                <!-- Se llena dinámicamente -->
+            </div>
+
+            <h3 class="text-xs font-black uppercase mt-8 mb-3 text-slate-400 italic">Historial de Cierres</h3>
+            <div id="list-history" class="space-y-2 opacity-80 text-[10px]">
+                <!-- Historial de resueltos -->
+            </div>
+        </section>
+
+        <!-- Vista Reporte -->
+        <section id="view-report" class="view">
+            <h2 class="text-lg font-black uppercase italic mb-4 border-b-2 border-red-600 inline-block">Reportar Falla</h2>
+            <form id="form-report" class="space-y-4">
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-500">Solicitante</label>
+                    <select id="r-user" required class="w-full p-3 border rounded-lg bg-gray-50 mt-1"></select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-500">Equipo</label>
+                    <select id="r-equipo" required class="w-full p-3 border rounded-lg bg-gray-50 mt-1"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-500">Servicio</label>
+                        <select id="r-service" required class="w-full p-3 border rounded-lg bg-gray-50 mt-1">
+                            <option value="Mecánico">Mecánico</option>
+                            <option value="Eléctrico">Eléctrico</option>
+                            <option value="Hidráulico">Hidráulico</option>
+                            <option value="Infraestructura">Infraestructura</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-500">Prioridad</label>
+                        <select id="r-prio" required class="w-full p-3 border rounded-lg bg-gray-50 mt-1">
+                            <option value="Urgente">Alta</option>
+                            <option value="Normal" selected>Media</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-500">Descripción del problema</label>
+                    <textarea id="r-desc" required class="w-full p-3 border rounded-lg bg-gray-50 mt-1 h-24" placeholder="Describa la falla detalladamente..."></textarea>
+                </div>
+                <button type="submit" id="btn-submit-report" class="w-full bg-red-600 text-white font-black py-4 rounded-xl shadow-lg uppercase text-xs tracking-widest active:scale-95 transition-transform">Enviar Reporte</button>
+            </form>
+        </section>
+
+        <!-- Vista Horas -->
+        <section id="view-hours" class="view">
+            <h2 class="text-lg font-black uppercase italic mb-4 border-b-2 border-blue-600 inline-block">Control de Horas</h2>
+            <div class="bg-blue-50 p-6 rounded-xl border border-blue-100 text-center">
+                <i class="fas fa-microchip text-blue-300 text-4xl mb-4"></i>
+                <p class="text-sm text-blue-800 font-bold">Módulo de Sincronización</p>
+                <p class="text-[10px] text-blue-600 mt-2 uppercase tracking-tighter">En desarrollo para conexión con sensores IoT</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Nav -->
+    <nav class="fixed bottom-0 w-full max-w-md bg-white border-t h-16 flex items-center justify-around z-50 shadow-[0_-2px_10px_rgba(0,0,0,0.1)]">
+        <button id="nav-dashboard" class="nav-btn active flex flex-col items-center justify-center flex-1 h-full transition-all">
+            <i class="fas fa-th-large text-lg"></i>
+            <span class="text-[8px] font-bold uppercase mt-1">Dashboard</span>
+        </button>
+        <button id="nav-report" class="nav-btn flex flex-col items-center justify-center flex-1 h-full transition-all">
+            <i class="fas fa-plus-circle text-lg"></i>
+            <span class="text-[8px] font-bold uppercase mt-1">Reportar</span>
+        </button>
+        <button id="nav-hours" class="nav-btn flex flex-col items-center justify-center flex-1 h-full transition-all">
+            <i class="fas fa-clock text-lg"></i>
+            <span class="text-[8px] font-bold uppercase mt-1">Horas</span>
+        </button>
+    </nav>
+
+    <!-- Modal para Cierre Técnico -->
+    <div id="modal-close" class="fixed inset-0 bg-slate-900/80 hidden z-[100] p-6 flex items-center justify-center">
+        <div class="bg-white w-full rounded-2xl p-5 shadow-2xl">
+            <h3 class="font-black text-sm uppercase mb-4 italic text-slate-800">Cierre de Orden</h3>
+            <form id="form-close" class="space-y-4">
+                <input type="hidden" id="close-id">
+                <div>
+                    <label class="text-[9px] font-bold uppercase text-slate-400">Técnico Responsable</label>
+                    <select id="close-tech" required class="w-full p-3 border rounded-lg bg-gray-50 text-sm mt-1"></select>
+                </div>
+                <div>
+                    <label class="text-[9px] font-bold uppercase text-slate-400">Trabajo Realizado</label>
+                    <textarea id="close-diag" required class="w-full p-3 border rounded-lg bg-gray-50 text-sm h-24 mt-1" placeholder="Explique la solución aplicada..."></textarea>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" id="btn-cancel-modal" class="flex-1 bg-gray-100 py-3 rounded-lg text-[10px] font-bold uppercase text-slate-600">Cancelar</button>
+                    <button type="submit" id="btn-confirm-close" class="flex-1 bg-blue-600 text-white py-3 rounded-lg text-[10px] font-bold uppercase">Finalizar Orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuración Global
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pm-app';
+
+        // Catálogos Oficiales (Basados en PDF Plásticos Martínez)
+        const SOLICITANTES = ["D. HUERTA", "W. CASTRO", "K. ACOSTA", "E. CRESPO", "Y. GONZALES", "J. RIVERO"];
+        const EQUIPOS = [
+            "MEZCLADOR 01", "MEZCLADOR 02", "MEZCLADOR 03", "EXT 01", "EXT 02", "EXT 03", 
+            "COEXT 15", "COEXT 16", "IMPRESORA VENUS 1", "EUROFLEX 8120", 
+            "LAMINADORA COMEXI", "REFILADORA KYMC", "REFILADORA POLYROLL",
+            "COMPRESOR GA45+", "COMPRESOR GA30+", "MONTACARGAS 01", "MONTACARGAS 02",
+            "GALPÓN 31", "GALPÓN 34", "OFICINAS PLANTA 1"
+        ];
+        const TECNICOS = ["YEISON SUAREZ", "OSCAR MALPICA", "ARNOL CHOURIO", "CIRO IBERO"];
+
+        let reportes = [];
+        let userAuth = null;
+
+        // --- NAVEGACIÓN ---
+        const setupNav = () => {
+            ['dashboard', 'report', 'hours'].forEach(v => {
+                const btn = document.getElementById('nav-' + v);
+                if (btn) {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+                        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+                        document.getElementById('view-' + v).classList.add('active');
+                        btn.classList.add('active');
+                    });
+                }
+            });
+        };
+
+        // --- MANEJO DE MODAL ---
+        window.atenderTarea = (id) => {
+            document.getElementById('close-id').value = id;
+            document.getElementById('modal-close').classList.remove('hidden');
+        };
+
+        document.getElementById('btn-cancel-modal').onclick = () => {
+            document.getElementById('modal-close').classList.add('hidden');
+        };
+
+        // --- RENDERIZACIÓN DE DATOS ---
+        const render = () => {
+            const pending = reportes.filter(r => r.estado === 'PENDIENTE');
+            const resolved = reportes.filter(r => r.estado === 'RESUELTO');
+            const todayCount = resolved.filter(r => r.t_cierre && new Date(r.t_cierre).toDateString() === new Date().toDateString()).length;
+            
+            document.getElementById('count-pending').innerText = pending.length;
+            document.getElementById('count-today').innerText = todayCount;
+
+            // Renderizar Lista de Tareas
+            const listTasks = document.getElementById('list-tasks');
+            listTasks.innerHTML = '';
+            if (pending.length === 0) {
+                listTasks.innerHTML = `
+                    <div class="text-center py-12 border-2 border-dashed rounded-2xl border-slate-200">
+                        <i class="fas fa-check-double text-slate-200 text-3xl mb-2"></i>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase italic">Taller sin pendientes</p>
+                    </div>`;
+            } else {
+                pending.sort((a,b) => (a.prioridad === 'Urgente' ? -1 : 1)).forEach(r => {
+                    const card = document.createElement('div');
+                    card.className = "bg-white border border-slate-200 p-4 rounded-2xl shadow-sm relative";
+                    card.innerHTML = `
+                        <div class="absolute top-3 right-3">
+                            <span class="text-[7px] font-black uppercase px-2 py-0.5 rounded ${r.prioridad === 'Urgente' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}">${r.prioridad}</span>
+                        </div>
+                        <h4 class="text-xs font-black uppercase text-slate-900 pr-12">${r.equipo}</h4>
+                        <p class="text-[9px] font-bold text-blue-600 mb-2 uppercase italic">${r.servicio} • Por ${r.solicitante}</p>
+                        <p class="text-[10px] text-slate-500 mb-4 line-clamp-2">${r.desc}</p>
+                        <button onclick="atenderTarea('${r.id}')" class="w-full bg-slate-900 text-white text-[9px] font-black py-2.5 rounded-xl uppercase tracking-widest active:bg-blue-600">Resolver</button>
+                    `;
+                    listTasks.appendChild(card);
+                });
+            }
+
+            // Renderizar Historial
+            const listHistory = document.getElementById('list-history');
+            listHistory.innerHTML = '';
+            resolved.slice(-5).reverse().forEach(r => {
+                const item = document.createElement('div');
+                item.className = "flex justify-between items-center bg-slate-50 p-2.5 rounded-lg border border-slate-100";
+                item.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-bold text-slate-700">${r.equipo}</span>
+                        <span class="text-slate-400 text-[8px] uppercase font-bold">Técnico: ${r.tech}</span>
+                    </div>
+                    <i class="fas fa-check-circle text-emerald-500 text-base"></i>
+                `;
+                listHistory.appendChild(item);
+            });
+        };
+
+        // --- ENVÍO DE FORMULARIOS ---
+        document.getElementById('form-report').onsubmit = async (e) => {
+            e.preventDefault();
+            if (!userAuth) return showToast("Error: No autenticado");
+            const btn = document.getElementById('btn-submit-report');
+            btn.disabled = true;
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'reportes'), {
+                    solicitante: document.getElementById('r-user').value,
+                    equipo: document.getElementById('r-equipo').value,
+                    servicio: document.getElementById('r-service').value,
+                    prioridad: document.getElementById('r-prio').value,
+                    desc: document.getElementById('r-desc').value,
+                    estado: 'PENDIENTE',
+                    t_creacion: new Date().toISOString()
+                });
+                showToast("REPORTE ENVIADO CON ÉXITO");
+                e.target.reset();
+                document.getElementById('nav-dashboard').click();
+            } catch(err) { showToast("Error al conectar con la base de datos"); }
+            btn.disabled = false;
+        };
+
+        document.getElementById('form-close').onsubmit = async (e) => {
+            e.preventDefault();
+            if (!userAuth) return;
+            const id = document.getElementById('close-id').value;
+            const btn = document.getElementById('btn-confirm-close');
+            btn.disabled = true;
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'reportes', id), {
+                    tech: document.getElementById('close-tech').value,
+                    diagnostico: document.getElementById('close-diag').value,
+                    estado: 'RESUELTO',
+                    t_cierre: new Date().toISOString()
+                });
+                showToast("ORDEN CERRADA Y GUARDADA");
+                document.getElementById('modal-close').classList.add('hidden');
+                e.target.reset();
+            } catch(err) { showToast("Error al cerrar orden"); }
+            btn.disabled = false;
+        };
+
+        const showToast = (msg) => {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        };
+
+        // --- INICIALIZACIÓN ---
+        const fillOptions = (id, arr) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.innerHTML = '<option value="" disabled selected>Seleccione una opción...</option>';
+            arr.forEach(i => {
+                const opt = document.createElement('option');
+                opt.value = i; opt.textContent = i;
+                el.appendChild(opt);
+            });
+        };
+
+        const init = async () => {
+            setupNav();
+            fillOptions('r-user', SOLICITANTES);
+            fillOptions('r-equipo', EQUIPOS);
+            fillOptions('close-tech', TECNICOS);
+
+            // Auth
+            onAuthStateChanged(auth, (user) => {
+                userAuth = user;
+                const dot = document.getElementById('status-dot');
+                if (user) {
+                    dot.classList.replace('bg-red-600', 'bg-emerald-500');
+                    // Listener en tiempo real
+                    const q = collection(db, 'artifacts', appId, 'public', 'data', 'reportes');
+                    onSnapshot(q, (snap) => {
+                        reportes = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                        render();
+                    }, () => showToast("Error de sincronización"));
+                } else {
+                    dot.classList.replace('bg-emerald-500', 'bg-red-600');
+                }
+            });
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        };
+
+        init();
+    </script>
+</body>
+</html>
